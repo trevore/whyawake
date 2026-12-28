@@ -55,22 +55,16 @@ func preventSleep(minutes int) {
 		cafExpire = time.Time{}
 	}
 	if cafPID.Load() == 0 {
-		menuet.App().Notification(menuet.Notification{
-			Title:    "Preventing sleep",
-			Subtitle: startSubtitle(minutes),
-			Message:  "Deactivate in the Why Awake? menu",
-		})
+		notify("", "Preventing sleep",
+			startSubtitle(minutes)+". Deactivate in the Why Awake? menu.")
 	}
 	cafPID.Store(int64(caf.CaffeinatePID()))
 	caf.Wait()
 	cafPID.Store(0)
 	cafExpire = time.Time{}
 	setMenuState()
-	menuet.App().Notification(menuet.Notification{
-		Title:    "Your computer can sleep again",
-		Subtitle: stopSubtitle(minutes),
-		Message:  "Keep preventing sleep in the Why Awake? menu",
-	})
+	notify("", "Your computer can sleep again",
+		stopSubtitle(minutes)+". Keep preventing sleep in the Why Awake? menu.")
 }
 
 func startSubtitle(minutes int) string {
