@@ -1,6 +1,6 @@
 APP=WhyAwake
 EXE=whyawake
-VERSION=v0.11
+VERSION=v0.12
 REPO=trevore/whyawake
 
 # "-" signs ad hoc. Notarizing needs a Developer ID Application identity.
@@ -15,12 +15,14 @@ APPDIR=$(BUILD)/$(APP).app
 MACOS_MIN=13.0
 
 GO=go
-GOFLAGS=-trimpath -ldflags="-s -w -X main.version=$(VERSION)"
+GOFLAGS=-trimpath -ldflags="-s -w -X main.version=$(VERSION) -X main.adHoc=$(ADHOC)"
 
 ifeq ($(IDENTITY),-)
 SIGNFLAGS=
+ADHOC=yes
 else
 SIGNFLAGS=--timestamp
+ADHOC=no
 endif
 
 .PHONY: all amd64 arm64 universal app sign install notarize zip release test clean web-preview

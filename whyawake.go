@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 	"unicode"
 
 	"github.com/caseymrm/go-clamshell"
@@ -115,6 +116,7 @@ func menuItems() []menuet.MenuItem {
 		FontSize: 12,
 		Children: leftClickDefaultMenu,
 	})
+	items = append(items, alertMenuItems()...)
 
 	return items
 }
@@ -126,6 +128,9 @@ func blockerItem(blocker pmset.Assertion) menuet.MenuItem {
 	item := menuet.Regular{Text: name}
 	if reason := cleanText(blocker.Name, 60); reason != "" {
 		item.Text = fmt.Sprintf("%s (%s)", name, reason)
+	}
+	if !blocker.Started.IsZero() {
+		item.Text += ", " + formatAge(time.Since(blocker.Started))
 	}
 	if err == nil {
 		item.Clicked = func() { killProcess(name, process) }
@@ -195,6 +200,7 @@ func main() {
 	clamshellChannel := make(chan bool, 4)
 	clamshell.SubscribeClamshellChanges(clamshellChannel)
 	go monitorClamshell(clamshellChannel)
+	go monitorLongBlocks()
 	setMenuState()
 	app := menuet.App()
 	app.Name = "Why Awake?"
