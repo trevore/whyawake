@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/caseymrm/go-caffeinate"
@@ -28,7 +29,8 @@ func sleepOptions() []menuet.MenuItem {
 var caf caffeinate.Caffeinate
 var cafOnce sync.Once
 
-var cafPID int
+// cafPID is the PID of our own caffeinate process, 0 when it isn't running.
+var cafPID atomic.Int64
 var cafExpire time.Time
 var cafMinutes int
 
@@ -52,16 +54,16 @@ func preventSleep(minutes int) {
 	} else {
 		cafExpire = time.Time{}
 	}
-	if cafPID == 0 {
+	if cafPID.Load() == 0 {
 		menuet.App().Notification(menuet.Notification{
 			Title:    "Preventing sleep",
 			Subtitle: startSubtitle(minutes),
 			Message:  "Deactivate in the Why Awake? menu",
 		})
 	}
-	cafPID = caf.CaffeinatePID()
+	cafPID.Store(int64(caf.CaffeinatePID()))
 	caf.Wait()
-	cafPID = 0
+	cafPID.Store(0)
 	cafExpire = time.Time{}
 	setMenuState()
 	menuet.App().Notification(menuet.Notification{
@@ -94,11 +96,11 @@ func cancelSleepPrevention() {
 }
 
 func preventingSleep() bool {
-	return cafPID != 0
+	return cafPID.Load() != 0
 }
 
 func sleepOptionSelected(minutes int) bool {
-	if cafPID == 0 {
+	if cafPID.Load() == 0 {
 		return false
 	}
 	return minutes == cafMinutes

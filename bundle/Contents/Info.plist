@@ -9,21 +9,18 @@
   <key>CFBundleGetInfoString</key>
   <string>WhyAwake</string>
   <key>CFBundleIdentifier</key>
-  <string>whyawake.caseymrm.github.com</string>
+  <string>com.github.trevore.whyawake</string>
   <key>CFBundleName</key>
   <string>WhyAwake</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.9</string>
+  <string>0</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
-  <key>IFMajorVersion</key>
-  <integer>0</integer>
-  <key>IFMinorVersion</key>
-  <integer>9</integer>
+  <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key>
-  <string>10.14</string>
+  <string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 </dict>

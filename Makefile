@@ -1,24 +1,31 @@
 APP=WhyAwake
 EXE=whyawake
-VERSION=v0.10
-IDENTITY ?= Developer ID Application: Casey Muller (AZGE7WP274)
-IDENTIFIER=whyawake.caseymrm.github.com
+VERSION=v0.11
+REPO=trevore/whyawake
+
+# "-" signs ad hoc. Notarizing needs a Developer ID Application identity.
+IDENTITY ?= -
+INSTALL_DIR ?= /Applications
 
 SDK=$(shell xcrun --sdk macosx --show-sdk-path)
 BUILD=build
-APPDIR=$(APP).app
-MACOS=$(APPDIR)/Contents/MacOS
+APPDIR=$(BUILD)/$(APP).app
 
-# menuet's UNUserNotificationCenter requires macOS 10.14+; arm64 requires 11+
-AMD64_MIN=10.14
-ARM64_MIN=11.0
+# Go 1.27 requires macOS 13
+MACOS_MIN=13.0
 
 GO=go
-GOFLAGS=-trimpath -ldflags="-s -w"
+GOFLAGS=-trimpath -ldflags="-s -w -X main.version=$(VERSION)"
 
-.PHONY: all amd64 arm64 universal app sign notarize zip release clean web-preview
+ifeq ($(IDENTITY),-)
+SIGNFLAGS=
+else
+SIGNFLAGS=--timestamp
+endif
 
-all: app
+.PHONY: all amd64 arm64 universal app sign install notarize zip release test clean web-preview
+
+all: sign
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -31,41 +38,54 @@ web-preview: $(BUILD)
 	MENUET_SNAPSHOT_PATH=menuet-demo.json $(BUILD)/$(EXE)-snapshot
 	@echo "Wrote menuet-demo.json"
 
-amd64: $(BUILD)
-	CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 \
-	  CGO_CFLAGS="-mmacosx-version-min=$(AMD64_MIN) -isysroot $(SDK)" \
-	  CGO_LDFLAGS="-mmacosx-version-min=$(AMD64_MIN)" \
-	  $(GO) build $(GOFLAGS) -o $(BUILD)/$(EXE)-amd64 .
-
-arm64: $(BUILD)
-	CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
-	  CGO_CFLAGS="-mmacosx-version-min=$(ARM64_MIN) -isysroot $(SDK)" \
-	  CGO_LDFLAGS="-mmacosx-version-min=$(ARM64_MIN)" \
-	  $(GO) build $(GOFLAGS) -o $(BUILD)/$(EXE)-arm64 .
+amd64 arm64: $(BUILD)
+	CGO_ENABLED=1 GOOS=darwin GOARCH=$@ \
+	  CGO_CFLAGS="-mmacosx-version-min=$(MACOS_MIN) -isysroot $(SDK)" \
+	  CGO_LDFLAGS="-mmacosx-version-min=$(MACOS_MIN)" \
+	  $(GO) build $(GOFLAGS) -o $(BUILD)/$(EXE)-$@ .
 
 universal: amd64 arm64
 	lipo -create -output $(BUILD)/$(EXE) $(BUILD)/$(EXE)-amd64 $(BUILD)/$(EXE)-arm64
 	lipo -info $(BUILD)/$(EXE)
 
 app: universal
-	cp $(BUILD)/$(EXE) $(MACOS)/$(EXE)
+	rm -rf $(APPDIR)
+	cp -R bundle $(APPDIR)
+	mkdir -p $(APPDIR)/Contents/MacOS
+	cp $(BUILD)/$(EXE) $(APPDIR)/Contents/MacOS/$(EXE)
+	plutil -replace CFBundleShortVersionString -string $(VERSION:v%=%) $(APPDIR)/Contents/Info.plist
+	plutil -replace CFBundleVersion -string $(VERSION:v%=%) $(APPDIR)/Contents/Info.plist
 
 sign: app
-	codesign --force --options runtime --timestamp \
+	codesign --force --options runtime $(SIGNFLAGS) \
 	  --sign "$(IDENTITY)" $(APPDIR)
+	codesign --verify --deep --strict $(APPDIR)
 
-zip:
+# Quit the running app first; this does not do it for you.
+install: sign
+	rm -rf "$(INSTALL_DIR)/$(APP).app"
+	ditto $(APPDIR) "$(INSTALL_DIR)/$(APP).app"
+
+test:
+	$(GO) vet ./...
+	$(GO) test -race ./...
+
+zip: sign
 	rm -f $(BUILD)/$(APP).app.zip
 	ditto -c -k --keepParent $(APPDIR) $(BUILD)/$(APP).app.zip
 
-# Requires a keychain profile named AC_NOTARY: xcrun notarytool store-credentials AC_NOTARY
-notarize: sign zip
+# Needs a real IDENTITY and a keychain profile named AC_NOTARY:
+# xcrun notarytool store-credentials AC_NOTARY
+notarize: zip
 	xcrun notarytool submit $(BUILD)/$(APP).app.zip --keychain-profile AC_NOTARY --wait
 	xcrun stapler staple $(APPDIR)
-	$(MAKE) zip
+	rm -f $(BUILD)/$(APP).app.zip
+	ditto -c -k --keepParent $(APPDIR) $(BUILD)/$(APP).app.zip
 
-release: zip
+# Publishes whatever zip is in $(BUILD): run "make zip" or "make notarize" first.
+release:
 	gh release create $(VERSION) $(BUILD)/$(APP).app.zip \
+	  --repo $(REPO) \
 	  --title "$(VERSION)" \
 	  --notes-file RELEASE_NOTES.md
 
